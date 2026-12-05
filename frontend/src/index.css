@@ -1,0 +1,118 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --chakra-forest: #103d2b;
+  --chakra-primary: #176b40;
+  --chakra-secondary: #258a4b;
+  --chakra-soft: #ddf2df;
+  --chakra-bg: #f5f7f4;
+  --chakra-card: #ffffff;
+  --chakra-text: #26332d;
+  --chakra-muted: #647067;
+  --chakra-border: #e2e8e2;
+  --chakra-warning: #e9a23b;
+  --chakra-error: #dc5555;
+}
+
+body {
+  font-family: 'Inter', 'Manrope', system-ui, -apple-system, sans-serif;
+  background-color: var(--chakra-bg);
+  color: var(--chakra-text);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Native <dialog> modal scroll containment & clean backdrop (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  border: 1px solid var(--chakra-border);
+  border-radius: 10px;
+  padding: 0;
+  background: var(--chakra-card);
+  color: var(--chakra-text);
+  box-shadow: 0 12px 32px rgba(16, 61, 43, 0.16);
+  max-width: min(520px, calc(100vw - 2rem));
+  width: 100%;
+}
+
+dialog::backdrop {
+  background: rgba(16, 61, 43, 0.42);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Accessible post-interaction validation (Modern Web Guidance) */
+.chakra-input {
+  width: 100%;
+  border: 1px solid #cbd5cc;
+  border-radius: 8px;
+  padding: 0.575rem 0.75rem;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  background-color: #ffffff;
+  color: #26332d;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.chakra-input:focus-visible {
+  outline: 2px solid #176b40;
+  outline-offset: 1px;
+  border-color: #176b40;
+}
+
+.chakra-input:is(:user-invalid, .user-invalid-fallback) {
+  border-color: #dc5555;
+  background-color: #fef6f6;
+}
+
+.chakra-input:user-valid {
+  border-color: #258a4b;
+}
+
+/* Responsive data table wrapper */
+.chakra-table-region {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.chakra-table-region:focus-visible {
+  outline: 2px solid #176b40;
+  outline-offset: 2px;
+}
+
+/* Visually hidden helper for ARIA live regions */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Leaflet map refinements */
+.leaflet-container {
+  font-family: 'Inter', 'Manrope', system-ui, sans-serif;
+  background: #edf2ec;
+  z-index: 1;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 8px;
+  border: 1px solid #e2e8e2;
+  box-shadow: 0 4px 12px rgba(16, 61, 43, 0.12);
+}
+
+.leaflet-popup-content {
+  margin: 10px 12px;
+  color: #26332d;
+}
