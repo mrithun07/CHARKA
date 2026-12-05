@@ -33,6 +33,7 @@ export const TransporterPortal: React.FC<TransporterPortalProps> = ({
 }) => {
   const [transporters, setTransporters] = useState<any[]>([]);
   const [activeTransporter, setActiveTransporter] = useState('Murugan Logistics');
+  const [portalError, setPortalError] = useState('');
   const [loadsData, setLoadsData] = useState<{
     available_load_groups: any[];
     return_cargo_marketplace: BusinessCargoItem[];
@@ -57,11 +58,12 @@ export const TransporterPortal: React.FC<TransporterPortalProps> = ({
       chakraApi.listTrips(true),
     ])
       .then(([tr, ld, trips]) => {
-        setTransporters(tr);
-        setLoadsData(ld);
-        setAllTrips(trips);
+        setTransporters(Array.isArray(tr) ? tr : []);
+        setLoadsData(ld || { available_load_groups: [], return_cargo_marketplace: [] });
+        setAllTrips(Array.isArray(trips) ? trips : []);
+        setPortalError('');
       })
-      .catch(() => {});
+      .catch((err: any) => setPortalError(err?.message || 'Unable to load transporter marketplace data.'));
   }, [dashboard]);
 
   const myVehicles = useMemo(
@@ -578,6 +580,11 @@ export const TransporterPortal: React.FC<TransporterPortalProps> = ({
 
   return (
     <div className="space-y-5">
+      {portalError && (
+        <div className="rounded-lg bg-[#FDECEC] border border-[#F5BDBD] px-4 py-2.5 text-xs text-[#7F1D1D]">
+          {portalError}
+        </div>
+      )}
       <div className="bg-white border border-[#E2E8E2] rounded-lg p-4 shadow-card flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-[#DDF2DF] text-[#103D2B] flex items-center justify-center">

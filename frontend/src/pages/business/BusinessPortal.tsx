@@ -31,6 +31,7 @@ export const BusinessPortal: React.FC<BusinessPortalProps> = ({
 }) => {
   const [businesses, setBusinesses] = useState<any[]>([]);
   const [activeBusiness, setActiveBusiness] = useState('GreenGrow Agro');
+  const [portalError, setPortalError] = useState('');
   const [cargos, setCargos] = useState<BusinessCargoItem[]>([]);
   const [returningVehicles, setReturningVehicles] = useState<any[]>([]);
   const [createdResult, setCreatedResult] = useState<{
@@ -61,11 +62,12 @@ export const BusinessPortal: React.FC<BusinessPortalProps> = ({
           form.required_date,
         ),
       ]);
-      setBusinesses(bList);
-      setCargos(cList);
-      setReturningVehicles(rVeh);
-    } catch {
-      // keep current
+      setBusinesses(Array.isArray(bList) ? bList : []);
+      setCargos(Array.isArray(cList) ? cList : []);
+      setReturningVehicles(Array.isArray(rVeh) ? rVeh : []);
+      setPortalError('');
+    } catch (err: any) {
+      setPortalError(err?.message || 'Unable to load business cargo and returning vehicle data.');
     }
   };
 
@@ -370,6 +372,11 @@ export const BusinessPortal: React.FC<BusinessPortalProps> = ({
 
   return (
     <div className="space-y-5">
+      {portalError && (
+        <div className="rounded-lg bg-[#FDECEC] border border-[#F5BDBD] px-4 py-2.5 text-xs text-[#7F1D1D]">
+          {portalError}
+        </div>
+      )}
       <div className="bg-white border border-[#E2E8E2] rounded-lg p-4 shadow-card flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-[#DDF2DF] text-[#103D2B] flex items-center justify-center">

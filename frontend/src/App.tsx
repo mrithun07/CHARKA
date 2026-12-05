@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { chakraApi } from './api/client';
+import { API_BASE, chakraApi } from './api/client';
 import type { DashboardPayload, OptimisationStepItem, PortalKey } from './types/chakra';
 import { Sidebar } from './components/Sidebar';
 import { TopHeader } from './components/TopHeader';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { ToastRegion, type ToastMessage } from './components/ToastRegion';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { AdminOverviewPage } from './pages/admin/AdminOverviewPage';
 import {
   AdminAnalyticsPage,
@@ -80,7 +81,8 @@ const ChakraShell: React.FC = () => {
     [],
   );
 
-  const fetchDashboard = useCallback(async () => {
+  const fetchDashboard = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
     try {
       const data = await chakraApi.getDashboard();
       setDashboard(data);
@@ -195,7 +197,7 @@ const ChakraShell: React.FC = () => {
       <div className="min-h-screen flex items-center justify-center bg-[#F5F7F4] text-[#26332D] p-6">
         <div className="bg-white border border-[#E2E8E2] rounded-lg px-6 py-5 shadow-card text-center">
           <p className="text-sm font-semibold text-[#103D2B]">Loading CHAKRA Coordination Platform…</p>
-          <p className="text-xs text-[#647067] mt-1">Connecting to FastAPI &amp; SQLite engine</p>
+          <p className="text-xs text-[#647067] mt-1">Connecting to CHAKRA backend API</p>
         </div>
       </div>
     );
@@ -204,13 +206,16 @@ const ChakraShell: React.FC = () => {
   if (!dashboard) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F5F7F4] p-6">
-        <div className="max-w-md bg-white border border-[#DC5555] rounded-lg p-5 shadow-card space-y-3">
+        <div className="max-w-lg w-full bg-white border border-[#DC5555] rounded-lg p-5 shadow-card space-y-3">
           <h1 className="text-base font-bold text-[#DC5555]">Backend Connection Required</h1>
           <p className="text-xs text-[#26332D] leading-relaxed">{loadError}</p>
+          <p className="text-[11px] font-mono bg-[#F5F7F4] border border-[#E2E8E2] rounded px-2.5 py-1.5 text-[#647067]">
+            API Target: {API_BASE}
+          </p>
           <button
             type="button"
-            onClick={fetchDashboard}
-            className="px-4 py-2 rounded-lg bg-[#176B40] text-white text-xs font-semibold"
+            onClick={() => fetchDashboard(true)}
+            className="px-4 py-2 rounded-lg bg-[#176B40] hover:bg-[#125633] text-white text-xs font-semibold"
           >
             Retry Connection
           </button>
@@ -488,8 +493,10 @@ const ChakraShell: React.FC = () => {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <ChakraShell />
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <ChakraShell />
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }

@@ -40,6 +40,7 @@ export const FarmerPortal: React.FC<FarmerPortalProps> = ({
 }) => {
   const [farmers, setFarmers] = useState<any[]>([]);
   const [activeFarmer, setActiveFarmer] = useState('Ravi');
+  const [portalError, setPortalError] = useState('');
 
   const villages = useMemo(
     () => dashboard.locations.filter((l) => l.kind === 'village'),
@@ -71,7 +72,13 @@ export const FarmerPortal: React.FC<FarmerPortalProps> = ({
   const [confirmingTripId, setConfirmingTripId] = useState<number | 'queue' | null>(null);
 
   useEffect(() => {
-    chakraApi.listFarmers().then(setFarmers).catch(() => {});
+    chakraApi
+      .listFarmers()
+      .then((list) => {
+        setFarmers(Array.isArray(list) ? list : []);
+        setPortalError('');
+      })
+      .catch((err: any) => setPortalError(err?.message || 'Unable to sync farmer profiles.'));
   }, [dashboard]);
 
   useEffect(() => {
@@ -502,6 +509,11 @@ export const FarmerPortal: React.FC<FarmerPortalProps> = ({
 
   return (
     <div className="space-y-5">
+      {portalError && (
+        <div className="rounded-lg bg-[#FDECEC] border border-[#F5BDBD] px-4 py-2.5 text-xs text-[#7F1D1D]">
+          {portalError}
+        </div>
+      )}
       {/* Farmer Switcher & Welcome Banner */}
       <div className="bg-white border border-[#E2E8E2] rounded-lg p-4 shadow-card flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">

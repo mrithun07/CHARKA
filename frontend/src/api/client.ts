@@ -14,40 +14,120 @@ function resolveApiBase(): string {
   return raw.endsWith('/api') ? raw : `${raw}/api`;
 }
 
-const API_BASE = resolveApiBase();
+export const API_BASE = resolveApiBase();
+
+function assertDashboardPayload(data: unknown): DashboardPayload {
+  if (!data || typeof data !== 'object') {
+    throw new Error('Dashboard API returned an invalid non-object payload.');
+  }
+  const d = data as Partial<DashboardPayload>;
+  if (
+    !d.kpis ||
+    !Array.isArray(d.pooling_rows) ||
+    !d.pooling_totals ||
+    !d.savings_comparison ||
+    !d.map_data ||
+    !Array.isArray(d.map_data.markers) ||
+    !d.notifications ||
+    !Array.isArray(d.notifications.items) ||
+    !Array.isArray(d.vehicles) ||
+    !Array.isArray(d.locations)
+  ) {
+    throw new Error(
+      `Dashboard response from ${API_BASE}/dashboard is missing required fields. Verify your backend service is up and updated.`,
+    );
+  }
+  return d as DashboardPayload;
+}
+
+function assertAnalyticsPayload(data: unknown): AnalyticsPayload {
+  if (!data || typeof data !== 'object') {
+    throw new Error('Analytics API returned an invalid payload.');
+  }
+  const a = data as Partial<AnalyticsPayload>;
+  if (!a.summary || !Array.isArray(a.monthly_series) || !Array.isArray(a.vehicle_utilisation)) {
+    throw new Error(`Analytics response from ${API_BASE}/analytics is missing required chart data.`);
+  }
+  return a as AnalyticsPayload;
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
-    ...init,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const msg = typeof data?.detail === 'string' ? data.detail : `Request failed (${res.status})`;
-    throw new Error(msg);
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+      ...init,
+    });
+  } catch (networkErr: any) {
+    throw new Error(
+      `Network error reaching ${API_BASE}${path}: ${networkErr?.message || 'Backend unreachable (check server & CORS)'}`,
+    );
   }
-  return data as T;
+
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  const rawText = await res.text();
+  const trimmed = rawText.trim();
+
+  let parsed: any = undefined;
+  let jsonValid = false;
+  if (trimmed.length > 0 && !trimmed.startsWith('<')) {
+    try {
+      parsed = JSON.parse(trimmed);
+      jsonValid = true;
+    } catch {
+      jsonValid = false;
+    }
+  }
+
+  if (!res.ok) {
+    const detail =
+      jsonValid && typeof parsed?.detail === 'string'
+        ? parsed.detail
+        : `Request to ${path} failed (HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''})`;
+    throw new Error(detail);
+  }
+
+  if (!jsonValid || contentType.includes('text/html') || trimmed.startsWith('<')) {
+    throw new Error(
+      `Expected JSON from ${API_BASE}${path}, but received ${contentType || 'non-JSON/HTML'}. ` +
+        'Check that VITE_API_BASE_URL is configured with your Render backend URL.',
+    );
+  }
+
+  return parsed as T;
 }
 
 export const formatInr = (value: number | undefined | null): string =>
   `₹${Math.round(value || 0).toLocaleString('en-IN')}`;
 
 export const chakraApi = {
-  getDashboard: () => request<DashboardPayload>('/dashboard'),
-  runOptimisation: () =>
-    request<{ status: string; steps: any[]; summary: Record<string, any>; dashboard: DashboardPayload }>(
-      '/optimisation/run',
+  getDashboard: async () => assertDashboardPayload(await request<DashboardPayload>('/dashboard')),
+  runOptimisation: async () => {
+    const res = await request<{
+      status: string;
+      steps: any[];
+      summary: Record<string, any>;
+      dashboard: DashboardPayload;
+    }>('/optimisation/run', { method: 'POST' });
+    return { ...res, dashboard: assertDashboardPayload(res.dashboard) };
+  },
+  resetDemo: async () => {
+    const res = await request<{ status: string; message: string; dashboard: DashboardPayload }>(
+      '/optimisation/reset',
       { method: 'POST' },
-    ),
-  resetDemo: () =>
-    request<{ status: string; message: string; dashboard: DashboardPayload }>('/optimisation/reset', {
-      method: 'POST',
-    }),
-  simulateCancellation: (payload: { trip_id?: number; vehicle_id?: number; reason?: string }) =>
-    request<{ recovery: Record<string, any>; dashboard: DashboardPayload }>('/cancellation/simulate', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    );
+    return { ...res, dashboard: assertDashboardPayload(res.dashboard) };
+  },
+  simulateCancellation: async (payload: { trip_id?: number; vehicle_id?: number; reason?: string }) => {
+    const res = await request<{ recovery: Record<string, any>; dashboard: DashboardPayload }>(
+      '/cancellation/simulate',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+    return { ...res, dashboard: assertDashboardPayload(res.dashboard) };
+  },
   markNotificationsRead: () => request<{ status: string }>('/notifications/read-all', { method: 'POST' }),
 
   // Shipments (Farmer Portal & Admin)
@@ -148,7 +228,7 @@ export const chakraApi = {
     }),
 
   // Analytics, Users, Locations & Settings
-  getAnalytics: () => request<AnalyticsPayload>('/analytics'),
+  getAnalytics: async () => assertAnalyticsPayload(await request<AnalyticsPayload>('/analytics')),
   listFarmers: () => request<any[]>('/farmers'),
   listTransporters: () => request<any[]>('/transporters'),
   listBusinesses: () => request<any[]>('/businesses'),

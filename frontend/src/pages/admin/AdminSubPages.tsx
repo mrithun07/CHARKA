@@ -335,9 +335,21 @@ export const AdminVehiclesPage: React.FC<{
 
 export const AdminReturnCargoPage: React.FC = () => {
   const [cargos, setCargos] = useState<BusinessCargoItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const load = () => {
+    setLoading(true);
+    setError('');
+    chakraApi
+      .listBusinessCargo()
+      .then((rows) => setCargos(Array.isArray(rows) ? rows : []))
+      .catch((err: any) => setError(err?.message || 'Failed to load return cargo requests.'))
+      .finally(() => setLoading(false));
+  };
 
   useEffect(() => {
-    chakraApi.listBusinessCargo().then(setCargos).catch(() => {});
+    load();
   }, []);
 
   return (
@@ -354,6 +366,18 @@ export const AdminReturnCargoPage: React.FC = () => {
         </div>
         <span className="text-xs text-[#647067]">{cargos.length} active requests</span>
       </div>
+      {error ? (
+        <div className="p-5 flex items-center justify-between gap-3 bg-[#FDECEC] text-xs text-[#7F1D1D]">
+          <span>{error}</span>
+          <button type="button" onClick={load} className="px-3 py-1 rounded bg-white border border-[#F5BDBD] font-semibold">
+            Retry
+          </button>
+        </div>
+      ) : loading ? (
+        <div className="p-6 text-sm text-[#647067]">Loading return cargo requests…</div>
+      ) : cargos.length === 0 ? (
+        <div className="p-6 text-sm text-[#647067]">No return cargo requests currently queued.</div>
+      ) : (
       <div tabIndex={0} role="region" aria-label="Return cargo table" className="chakra-table-region">
         <table className="w-full text-sm text-left border-collapse">
           <thead className="bg-[#F5F7F4] text-xs uppercase text-[#647067] border-b border-[#E2E8E2]">
@@ -394,19 +418,48 @@ export const AdminReturnCargoPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+      )}
     </div>
   );
 };
 
 export const AdminAnalyticsPage: React.FC = () => {
   const [analytics, setAnalytics] = useState<AnalyticsPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadAnalytics = () => {
+    setLoading(true);
+    setError('');
+    chakraApi
+      .getAnalytics()
+      .then(setAnalytics)
+      .catch((err: any) => setError(err?.message || 'Failed to load analytics data.'))
+      .finally(() => setLoading(false));
+  };
 
   useEffect(() => {
-    chakraApi.getAnalytics().then(setAnalytics).catch(() => {});
+    loadAnalytics();
   }, []);
 
-  if (!analytics) {
-    return <div className="p-6 text-sm text-[#647067]">Loading analytics from SQLite…</div>;
+  if (loading) {
+    return <div className="p-6 text-sm text-[#647067]">Loading analytics from database…</div>;
+  }
+
+  if (error || !analytics) {
+    return (
+      <div className="bg-white border border-[#DC5555] rounded-lg p-5 shadow-card space-y-2.5 max-w-lg">
+        <p className="text-sm font-semibold text-[#DC5555]">Analytics Unavailable</p>
+        <p className="text-xs text-[#26332D]">{error || 'Unable to retrieve analytics metrics.'}</p>
+        <button
+          type="button"
+          onClick={loadAnalytics}
+          className="px-3.5 py-1.5 rounded-lg bg-[#176B40] text-white text-xs font-semibold"
+        >
+          Retry
+        </button>
+      </div>
+    );
   }
 
   const { summary, monthly_series, vehicle_utilisation } = analytics;
@@ -537,16 +590,42 @@ export const AdminUsersPage: React.FC = () => {
   const [farmers, setFarmers] = useState<any[]>([]);
   const [transporters, setTransporters] = useState<any[]>([]);
   const [businesses, setBusinesses] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  useEffect(() => {
+  const loadUsers = () => {
+    setLoading(true);
+    setError('');
     Promise.all([chakraApi.listFarmers(), chakraApi.listTransporters(), chakraApi.listBusinesses()])
       .then(([f, t, b]) => {
-        setFarmers(f);
-        setTransporters(t);
-        setBusinesses(b);
+        setFarmers(Array.isArray(f) ? f : []);
+        setTransporters(Array.isArray(t) ? t : []);
+        setBusinesses(Array.isArray(b) ? b : []);
       })
-      .catch(() => {});
+      .catch((err: any) => setError(err?.message || 'Failed to load user directory.'))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadUsers();
   }, []);
+
+  if (loading) return <div className="p-6 text-sm text-[#647067]">Loading participants…</div>;
+  if (error) {
+    return (
+      <div className="bg-white border border-[#DC5555] rounded-lg p-5 shadow-card space-y-2.5 max-w-lg">
+        <p className="text-sm font-semibold text-[#DC5555]">Directory Unavailable</p>
+        <p className="text-xs text-[#26332D]">{error}</p>
+        <button
+          type="button"
+          onClick={loadUsers}
+          className="px-3.5 py-1.5 rounded-lg bg-[#176B40] text-white text-xs font-semibold"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -617,10 +696,22 @@ export const AdminSettingsPage: React.FC<{
   notify: (kind: 'success' | 'error', title: string, detail?: string) => void;
 }> = ({ notify }) => {
   const [cfg, setCfg] = useState<Record<string, any> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const loadConfig = () => {
+    setLoading(true);
+    setError('');
+    chakraApi
+      .getPricingSettings()
+      .then(setCfg)
+      .catch((err: any) => setError(err?.message || 'Failed to load pricing configuration.'))
+      .finally(() => setLoading(false));
+  };
+
   useEffect(() => {
-    chakraApi.getPricingSettings().then(setCfg).catch(() => {});
+    loadConfig();
   }, []);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -645,7 +736,22 @@ export const AdminSettingsPage: React.FC<{
     }
   };
 
-  if (!cfg) return <div className="p-6 text-sm text-[#647067]">Loading pricing configuration…</div>;
+  if (loading) return <div className="p-6 text-sm text-[#647067]">Loading pricing configuration…</div>;
+  if (error || !cfg) {
+    return (
+      <div className="bg-white border border-[#DC5555] rounded-lg p-5 shadow-card space-y-2.5 max-w-lg">
+        <p className="text-sm font-semibold text-[#DC5555]">Settings Unavailable</p>
+        <p className="text-xs text-[#26332D]">{error || 'Unable to load pricing settings.'}</p>
+        <button
+          type="button"
+          onClick={loadConfig}
+          className="px-3.5 py-1.5 rounded-lg bg-[#176B40] text-white text-xs font-semibold"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-2xl bg-white border border-[#E2E8E2] rounded-lg shadow-card p-5 space-y-4">
